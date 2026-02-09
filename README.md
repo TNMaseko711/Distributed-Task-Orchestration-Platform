@@ -1,6 +1,6 @@
 # Distributed Task Orchestration Platform
 
-A horizontally scalable job queue system optimized for real-time processing with complex dependency graphs. This repository captures the proposed architecture, core components, and operational concerns for a production-grade orchestrator inspired by Temporal/Airflow, with an emphasis on high-throughput, low-latency scheduling.
+A horizontally scalable job queue system optimized for real-time processing with complex dependency graphs. This repository captures the architecture plus a runnable orchestration/worker demo that mirrors the target production design (Go orchestrator + Rust worker runtime).
 
 ## Goals
 
@@ -34,6 +34,54 @@ A horizontally scalable job queue system optimized for real-time processing with
                                            | Worker Nodes      |
                                            | (Rust)            |
                                            +-------------------+
+```
+
+## Repository Layout
+
+```
+orchestrator/      # Go coordinator demo (HTTP API, DAG engine, event log)
+worker/            # Rust worker demo (work-stealing scheduler prototype)
+```
+
+## Quick Start (Local Demo)
+
+### Orchestrator (Go)
+
+```bash
+cd orchestrator
+
+go run ./cmd/orchestrator
+```
+
+Example workflow submission:
+
+```bash
+curl -X POST http://localhost:8080/workflows \
+  -H "Content-Type: application/json" \
+  -d '{
+    "workflow": {
+      "id": "demo-workflow",
+      "tasks": [
+        {"id": "task-a", "depends_on": []},
+        {"id": "task-b", "depends_on": ["task-a"]},
+        {"id": "task-c", "depends_on": ["task-a"]}
+      ]
+    }
+  }'
+```
+
+Inspect the in-memory event log:
+
+```bash
+curl http://localhost:8080/events
+```
+
+### Worker (Rust)
+
+```bash
+cd worker
+
+cargo run
 ```
 
 ## Core Components
@@ -112,7 +160,7 @@ Each event is immutable and versioned, enabling full replay for debugging or bac
 
 ## Next Steps
 
-- Build POC orchestrator service (Go) with etcd leader election.
-- Implement Rust worker runtime and work-stealing scheduler.
-- Define protobuf + GraphQL schema for workflow submission and monitoring.
-- Add Postgres schema + Kafka topic definitions.
+- Replace in-memory stores with Postgres + Kafka integrations.
+- Add etcd-backed leader election and workflow locks.
+- Implement gRPC API and GraphQL gateway.
+- Introduce retry policies, compensation handlers, and backpressure signaling.
